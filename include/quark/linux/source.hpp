@@ -168,14 +168,6 @@ private:
   using UdevEnumerate = UniqueHandle<udev_enumerate*, udev_enumerate_unref>;
   using UdevDevice = UniqueHandle<udev_device*, udev_device_unref>;
 
-  struct StringHash {
-    using is_transparent = void;
-    size_t operator()(std::string_view sv) const {
-      return std::hash<std::string_view>{}(sv);
-    }
-  };
-  using StringHashSet = std::unordered_set<std::string, StringHash, std::equal_to<>>;
-
   static constexpr uint64_t EPOLL_DATA_STOP_REQUESTED = UINT64_MAX - 1;
   static constexpr uint64_t EPOLL_DATA_UDEV_MONITOR = UINT64_MAX - 2;
   static constexpr uint64_t EPOLL_DATA_EVENT_QUEUE = UINT64_MAX - 3;
@@ -183,7 +175,6 @@ private:
   struct InputDevice {
     InputFd input_fd;
     UinputFd uinput_fd;
-    std::string uinput_sysname;
   };
 
   void update(SourceEventTime time, TickEvent event);
@@ -204,6 +195,5 @@ private:
   std::vector<size_t> unused_device_indices_;  // デバイスリストの空きスロット番号のリスト
   Udev udev_;                                  ///< UDEVのコンテキスト
   UdevMonitor udev_monitor_;                   ///< UDEV-Monitorのコンテキスト
-  StringHashSet uinput_sysname_set_;           ///< uinputが生成したデバイスのsysnameのセット
 };
 }  // namespace quark::inline evdev

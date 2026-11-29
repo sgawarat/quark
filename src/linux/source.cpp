@@ -59,6 +59,8 @@ SourceContext::SourceContext(std::shared_ptr<KeyboardEventQueue> producer,
           {.events = EPOLLIN, .data{.u64 = EPOLL_DATA_UDEV_MONITOR}})
       .or_throw("Failed to add UdevMonitorFd to Epoll");
 
+  // TODO: udev_monitorとudev_enumerateでデバイスが二重に登録される可能性がある問題に対処する
+
   // すでに接続されているキーボードデバイスを列挙する
   const UdevEnumerate udev_enumerate{udev_enumerate_new(udev_.get())};
   if (!udev_enumerate) throw std::runtime_error("Failed to udev_enumerate_new");
@@ -239,14 +241,8 @@ bool SourceContext::add_device(const char* syspath, udev_device* device) {
     return false;
   }
 
-  // そのデバイスがuinputダブルでないことを確認する
-  udev_device* const parent_device = udev_device_get_parent(device);
-  if (!parent_device) {
-    QUARK_LOG_INFO("{} was skipped: This is a virtual device", syspath);
-    return false;
-  }
-  const char* const parent_sysname = udev_device_get_sysname(parent_device);
-  if (!parent_sysname || uinput_sysname_set_.contains(parent_sysname)) {
+  // そのデバイスが仮想デバイスでないことを確認する
+  if (std::string_view{syspath}.contains("/devices/virtual/input")) {
     QUARK_LOG_INFO("{} was skipped: This is a virtual device", syspath);
     return false;
   }
@@ -265,13 +261,6 @@ bool SourceContext::add_device(const char* syspath, udev_device* device) {
   }
   auto&& input_fd = *std::move(input_fd_res);
 
-  // そのデバイスがSinkの仮想デバイスでないことを確認する
-  const auto input_name_res = input_fd.get_name();
-  if (input_name_res && *input_name_res == "Quark Virtual Keyboard") {
-    QUARK_LOG_INFO("{} was skipped: This is my virtual device", syspath);
-    return false;
-  }
-
   // そのデバイスと対になる仮想デバイスを開く
   auto uinput_fd_res = UinputFd::create(input_fd);
   if (!uinput_fd_res) {
@@ -280,15 +269,6 @@ bool SourceContext::add_device(const char* syspath, udev_device* device) {
     return false;
   }
   auto&& uinput_fd = *std::move(uinput_fd_res);
-
-  // 作られた仮想デバイスのsysnameを取得する
-  auto uinput_sysname_res = uinput_fd.get_sysname();
-  if (!uinput_sysname_res) {
-    QUARK_LOG_INFO("{} was skipped: Invalid uinput sysname: {}", syspath,
-        uinput_sysname_res.error().message());
-    return false;
-  }
-  auto&& uinput_sysname = *std::move(uinput_sysname_res);
 
   // キーが押されたままgrabするとungrabするまで押されたままになるので、ユーザーがすべてのキーを離すまで少し待つ
   // TODO: 押しっぱなしキー問題のきちんとした解決策を考える
@@ -338,9 +318,7 @@ bool SourceContext::add_device(const char* syspath, udev_device* device) {
   // デバイスリストに追加する
   if (unused_device_indices_.empty()) {
     // 空きがないので、末尾に挿入する
-    auto& slot =
-        devices_.emplace_back(std::move(input_fd), std::move(uinput_fd), std::move(uinput_sysname));
-    uinput_sysname_set_.emplace(slot.uinput_sysname);
+    devices_.emplace_back(std::move(input_fd), std::move(uinput_fd));
   } else {
     // 空きがあるので、そこに挿入する
     auto& slot = devices_.at(device_index);
@@ -349,8 +327,6 @@ bool SourceContext::add_device(const char* syspath, udev_device* device) {
     }
     slot.input_fd = std::move(input_fd);
     slot.uinput_fd = std::move(uinput_fd);
-    slot.uinput_sysname = std::move(uinput_sysname);
-    uinput_sysname_set_.emplace(slot.uinput_sysname);
     unused_device_indices_.pop_back();
   }
 
@@ -369,8 +345,6 @@ void SourceContext::remove_device(size_t device_index) {
   epoll_fd_.del(device.input_fd.handle())
       .or_log("Failed to remove the device #{} from epoll", device_index);
 
-  uinput_sysname_set_.erase(device.uinput_sysname);
-  device.uinput_sysname = {};
   device.uinput_fd = {};
   device.input_fd = {};
   unused_device_indices_.push_back(device_index);
