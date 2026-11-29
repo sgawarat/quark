@@ -104,7 +104,7 @@ SourceContext::SourceContext(std::shared_ptr<KeyboardEventQueue> producer,
   } catch (...) {
     hook_ = {};
 
-    // Quantumの使用権を返却する
+    // フックの使用権を返却する
     SourceContext* prev_host{this};
     s_current_host.compare_exchange_strong(prev_host, nullptr);
     throw;
@@ -114,7 +114,7 @@ SourceContext::SourceContext(std::shared_ptr<KeyboardEventQueue> producer,
 SourceContext::~SourceContext() noexcept {
   hook_ = {};
 
-  // Quantumの使用権を返却する
+  // フックの使用権を返却する
   if (s_current_host != this) return;
   s_current_host.store(nullptr);
 }

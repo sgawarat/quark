@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 /**
- * @file event.hpp
+ * @file semaphore.hpp
  * @brief Semaphore式のEvent FD
  */
 #pragma once
@@ -30,11 +30,16 @@ public:
   SemaphoreEventFd() noexcept = default;
 
   [[nodiscard]] Result<bool> acquire() const noexcept {
+    size_t retry_count = 0;
     eventfd_t value{};
-    const int ret = eventfd_read(handle(), &value);
-    if (ret < 0) {
-      if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) return false;
-      return make_error(errno);
+    while (true) {
+      const int ret = eventfd_read(handle(), &value);
+      if (ret < 0) [[unlikely]] {
+        if (errno == EAGAIN || errno == EWOULDBLOCK) return false;
+        if (errno == EINTR && retry_count++ < MAX_RETRY_COUNT) continue;
+        return make_error(errno);
+      }
+      break;
     }
     return true;
   }

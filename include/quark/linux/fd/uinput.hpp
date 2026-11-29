@@ -14,6 +14,9 @@
 
 #include <array>
 #include <cerrno>
+#include <cstddef>
+#include <span>
+#include <string>
 
 #include "quark/linux/fd/base.hpp"
 #include "quark/linux/fd/input.hpp"

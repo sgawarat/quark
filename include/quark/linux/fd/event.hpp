@@ -28,19 +28,20 @@ public:
 
   EventFd() noexcept = default;
 
-  // [[nodiscard]] Result<eventfd_t> read() const noexcept {
-  //   size_t retry_count = 0;
-  //   eventfd_t value{};
-  //   while (true) {
-  //     const int ret = eventfd_read(handle(), &value);
-  //     if (ret < 0) [[unlikely]] {
-  //       if (errno == EINTR && retry_count++ < MAX_RETRY_COUNT) continue;
-  //       return make_error(errno);
-  //     }
-  //     break;
-  //   }
-  //   return value;
-  // }
+  [[nodiscard]] Result<eventfd_t> read() const noexcept {
+    size_t retry_count = 0;
+    eventfd_t value{};
+    while (true) {
+      const int ret = eventfd_read(handle(), &value);
+      if (ret < 0) [[unlikely]] {
+        if (errno == EAGAIN || errno == EWOULDBLOCK) return 0;
+        if (errno == EINTR && retry_count++ < MAX_RETRY_COUNT) continue;
+        return make_error(errno);
+      }
+      break;
+    }
+    return value;
+  }
 
   [[nodiscard]] Result<void> write(eventfd_t value) const noexcept {
     size_t retry_count = 0;

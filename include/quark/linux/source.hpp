@@ -85,8 +85,8 @@ public:
   template <typename T>
   void push(T&& value) {
     const std::scoped_lock<std::mutex> lock{mutex_};
-    semaphore_fd_.release().or_throw("Failed to eventfd_write");
     queue_.emplace_back(std::in_place, std::forward<T>(value));
+    semaphore_fd_.release().or_throw("Failed to eventfd_write");
   }
 
   /**
@@ -95,8 +95,8 @@ public:
   template <typename T, typename... Args>
   void emplace(Args&&... args) {
     const std::scoped_lock<std::mutex> lock{mutex_};
-    semaphore_fd_.release().or_throw("Failed to eventfd_write");
     queue_.emplace_back(std::in_place_type<T>, std::forward<Args>(args)...);
+    semaphore_fd_.release().or_throw("Failed to eventfd_write");
   }
 
   /**
