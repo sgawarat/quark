@@ -105,9 +105,6 @@ KeyboardContext::KeyboardContext(
 KeyboardContext::~KeyboardContext() noexcept = default;
 
 void KeyboardContext::run(const std::stop_token& stop_token) {
-  tick_period_tp_ = EventClock::now() + TICK_INTERVAL;
-  tick_timeout_tp_ = EventClock::now() + TICK_ACTIVE_TIME;
-
   std::optional<KeyboardEventPacket> packet_opt;
   while (!stop_token.stop_requested()) {
     if (tick_period_tp_ < tick_timeout_tp_) {
@@ -116,6 +113,13 @@ void KeyboardContext::run(const std::stop_token& stop_token) {
     } else {
       // 次のtickがアクティブ期間外なので、イベントが来るまで待機させる
       packet_opt = consumer_->pop(stop_token);
+
+      // 休眠前のtick時間を過ぎていたら、次のtick時間を再計算する
+      const auto now = EventClock::now();
+      if (now > tick_period_tp_) {
+        const auto count = (now - tick_period_tp_) / TICK_INTERVAL;  // 過ぎたtickの個数
+        tick_period_tp_ += (1 + count) * TICK_INTERVAL;
+      }
     }
     if (packet_opt) {
       packet_opt->visit([this](const auto& time, const auto& event) { update(time, event); });
