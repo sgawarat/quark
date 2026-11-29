@@ -6,6 +6,12 @@
       "type": "shell",
       "command": "cmake --install ./build --component quark-ui --prefix ./install",
       "problemMatcher": []
+    },
+    {
+      "label": "CMake: install quark-ui to Tools",
+      "type": "shell",
+      "command": "cmake --install ./build --component quark-ui --prefix ~/Tools/quark",
+      "problemMatcher": []
     }
   ]
 }
