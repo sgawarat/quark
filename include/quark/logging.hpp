@@ -135,7 +135,7 @@ public:
   /**
    * @brief スレッドごとのログの発信元を示す文字列をセットする
    */
-  static void set_module(std::string_view str) noexcept {
+  static void set_module(std::string_view str) {
     t_module = str;
   }
 

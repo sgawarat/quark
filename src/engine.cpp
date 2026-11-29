@@ -58,8 +58,15 @@ public:
     return SinkContext{{shared_from_this(), &sink_queue_}, {}};
   }
 
-  void on_error() {
-    on_error_();
+  void on_error() noexcept {
+    if (!on_error_) return;
+    try {
+      on_error_();
+    } catch (const std::exception& e) {
+      QUARK_LOG_ERROR("Error handler failed: {}", e.what());
+    } catch (...) {
+      QUARK_LOG_ERROR("Error handler failed: Unknown error");
+    }
   }
 
 private:
@@ -85,7 +92,7 @@ void Engine::start() {
   state_->reset();
 
   const auto state = state_;
-  sink_thread_ = Thread{[=](const std::stop_token& stop_token) noexcept {
+  auto sink_thread = Thread{[=](const std::stop_token& stop_token) noexcept {
     try {
       Logger::set_module("sink");
       auto ctx = state->get_sink_context();
@@ -94,10 +101,13 @@ void Engine::start() {
     } catch (const std::exception& e) {
       QUARK_LOG_FATAL("Sink thread crashed: {}", e.what());
       state->on_error();
+    } catch (...) {
+      QUARK_LOG_FATAL("Sink thread crashed: Unknown error");
+      state->on_error();
     }
   }};
 
-  keyboard_thread_ = Thread{[=](const std::stop_token& stop_token) noexcept {
+  auto keyboard_thread = Thread{[=](const std::stop_token& stop_token) noexcept {
     try {
       Logger::set_module("keyboard");
       auto ctx = state->get_keyboard_context();
@@ -106,10 +116,13 @@ void Engine::start() {
     } catch (const std::exception& e) {
       QUARK_LOG_FATAL("Keyboard thread crashed: {}", e.what());
       state->on_error();
+    } catch (...) {
+      QUARK_LOG_FATAL("Keyboard thread crashed: Unknown error");
+      state->on_error();
     }
   }};
 
-  source_thread_ = Thread{[=](const std::stop_token& stop_token) noexcept {
+  auto source_thread = Thread{[=](const std::stop_token& stop_token) noexcept {
     try {
       Logger::set_module("source");
       auto ctx = state->get_source_context();
@@ -118,8 +131,15 @@ void Engine::start() {
     } catch (const std::exception& e) {
       QUARK_LOG_FATAL("Source thread crashed: {}", e.what());
       state->on_error();
+    } catch (...) {
+      QUARK_LOG_FATAL("Source thread crashed: Unknown error");
+      state->on_error();
     }
   }};
+
+  sink_thread_ = std::move(sink_thread);
+  keyboard_thread_ = std::move(keyboard_thread);
+  source_thread_ = std::move(source_thread);
 }
 
 void Engine::stop() noexcept {

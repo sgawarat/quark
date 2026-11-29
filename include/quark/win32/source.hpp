@@ -124,6 +124,7 @@ public:
     const std::unique_lock<std::mutex> lock{mutex_};
     queue_ = {};  // 内部で確保されたメモリを解放する
     handle_.reset(CreateSemaphoreW(nullptr, 0, LONG_MAX, nullptr));
+    if (!handle_) throw std::runtime_error("Failed to CreateSemaphore");
   }
 
   /**
