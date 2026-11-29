@@ -7,7 +7,7 @@ if(NOT DEFINED CMAKE_TOOLCHAIN_FILE AND DEFINED ENV{VCPKG_ROOT})
   set(CMAKE_TOOLCHAIN_FILE "$ENV{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake" CACHE FILEPATH "")
 endif()
 
-project(quark VERSION 0.6.0)
+project(quark VERSION 0.6.1)
 
 # モジュールのスキャンでエラーになることがあるので無効化しておく
 set(CMAKE_CXX_SCAN_FOR_MODULES 0)
