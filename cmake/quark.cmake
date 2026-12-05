@@ -18,10 +18,28 @@ if(MSVC)
     /DEPENDENTLOADFLAG:0x800 # DLL検索パスをsystem32のみに制限
   )
 else()
+  # 位置独立な形式でビルドする
+  set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+  target_compile_definitions(config INTERFACE
+    $<$<NOT:$<CONFIG:Debug>>:_FORTIFY_SOURCE=3> # C標準ライブラリのメモリ操作関数で境界チェックを行う
+    $<$<COMPILE_LANGUAGE:CXX>:_GLIBCXX_ASSERTIONS> # C++標準ライブラリにアサーションを追加する
+  )
   target_compile_options(config INTERFACE
     $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti> # RTTIを無効化する
 
-    # TODO: GCC用にセキュリティ系オプションを追加する
+    -fstack-protector-strong # 強めのスタックオーバーフロー対策
+    -fstack-clash-protection # スタッククラッシュ攻撃対策
+    -fno-plt # PLTを使わない
+    -fcf-protection=full # 制御フロー保護
+    -fvisibility=hidden # シンボルを既定で隠す
+    $<$<COMPILE_LANGUAGE:CXX>:-fvisibility-inlines-hidden> # インライン関数のシンボルを既定で隠す
+  )
+  target_link_options(config INTERFACE
+    LINKER:-z,relro,-z,now # 再配置領域を読み取り専用にする
+    LINKER:-z,noexecstack # スタック領域を実行不可にする
+    LINKER:-z,nodlopen # dlopenで開けないようにする
+    LINKER:-z,separate-code # プログラムとデータのセグメントを分ける
   )
 endif()
 
