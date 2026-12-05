@@ -91,6 +91,43 @@ std::filesystem::path get_current_module_path() {
   buffer.at(size) = '\0';
   return buffer.data();
 }
+
+/**
+ * @brief ~/.local/stateへのパスを取得する
+ *
+ * @return ~/.local/stateへのパス。なければ、空を返す。
+ */
+std::filesystem::path get_local_state_path() {
+  const char* xdg_state = std::getenv("XDG_STATE_HOME");
+  if (xdg_state && xdg_state[0] != '\0') {
+    std::filesystem::path path{xdg_state};
+    if (std::filesystem::is_directory(path)) return path;
+  }
+
+  const char* home = std::getenv("HOME");
+  if (home && home[0] != '\0') {
+    auto path = std::filesystem::path{home} / ".local" / "state";
+    if (std::filesystem::is_directory(path)) return path;
+  }
+
+  return {};
+}
+
+/**
+ * @brief ログファイルへのパスを取得する
+ */
+std::filesystem::path get_log_path() {
+  const std::filesystem::path local_state = get_local_state_path();
+  if (!local_state.empty()) {
+    const auto dir = local_state / "quark";
+    std::filesystem::create_directories(dir);
+    std::filesystem::permissions(
+        dir, std::filesystem::perms::owner_all, std::filesystem::perm_options::replace);
+    return local_state / "quark" / "quark.log";
+  }
+
+  return get_current_module_path() / "quark.log";
+}
 }  // namespace
 }  // namespace quark::inline evdev
 
@@ -118,8 +155,9 @@ int main(int argc, char* argv[]) {
     const ArgList arg_list{args};
 
     // ロガー
-    const std::filesystem::path log_path = get_current_module_path().parent_path() / "quark.log";
-    const Logger logger{arg_list.log_level, arg_list.log_file ? log_path : std::filesystem::path{}};
+    const std::filesystem::path log_path =
+        arg_list.log_file ? get_log_path() : std::filesystem::path{};
+    const Logger logger{arg_list.log_level, log_path};
 
     // シグナルハンドラ
     const auto sigfd = SignalFd::create().or_throw("Failed to create a signal FD").value();
