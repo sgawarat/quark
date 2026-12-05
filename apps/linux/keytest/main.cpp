@@ -7,8 +7,6 @@
  */
 #include <linux/input-event-codes.h>
 #include <linux/input.h>
-#include <sys/epoll.h>
-#include <unistd.h>
 
 #include <cstdint>
 #include <cstdlib>

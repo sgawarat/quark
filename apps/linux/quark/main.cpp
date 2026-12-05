@@ -99,13 +99,13 @@ std::filesystem::path get_current_module_path() {
  */
 std::filesystem::path get_local_state_path() {
   const char* xdg_state = std::getenv("XDG_STATE_HOME");
-  if (xdg_state && xdg_state[0] != '\0') {
+  if (xdg_state && xdg_state[0] != '\0') {  // NOLINT(*-bounds-pointer-arithmetic)
     std::filesystem::path path{xdg_state};
     if (std::filesystem::is_directory(path)) return path;
   }
 
   const char* home = std::getenv("HOME");
-  if (home && home[0] != '\0') {
+  if (home && home[0] != '\0') {  // NOLINT(*-bounds-pointer-arithmetic)
     auto path = std::filesystem::path{home} / ".local" / "state";
     if (std::filesystem::is_directory(path)) return path;
   }
