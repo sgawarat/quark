@@ -77,9 +77,11 @@ public:
    */
   explicit Logger(LogSeverity log_level, const std::filesystem::path& output_path = {}) {
     if (!output_path.empty()) {
+      auto log_file = std::make_unique<std::ofstream>(output_path, std::ios::out | std::ios::app);
+      if (!log_file->is_open()) throw std::runtime_error("Failed to open a log file");
+
       const std::scoped_lock<std::mutex> lock{mutex_};
-      s_log_file = std::make_unique<std::ofstream>(output_path, std::ios::app);
-      if (!s_log_file->is_open()) throw std::runtime_error("Failed to open a log file");
+      s_log_file = std::move(log_file);
     }
     s_log_level = log_level;
   }
