@@ -235,9 +235,8 @@ int main(int argc, char* argv[]) {
     const ArgList arg_list{args};
 
     // ロガー
-    const auto log_path =
-        std::filesystem::path{get_current_module_path()}.parent_path() / L"quark.log";
-    const Logger logger{arg_list.log_level, arg_list.log_file ? log_path : std::filesystem::path{}};
+    const auto log_path = arg_list.log_file ? get_log_path(L"quark.log") : std::filesystem::path{};
+    const Logger logger{arg_list.log_level, log_path};
 
     // Ctrl+Cハンドラ
     const ConsoleCtrlHandler ctrl_handler;
