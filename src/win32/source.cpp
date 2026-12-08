@@ -79,6 +79,10 @@ SourceContext::SourceContext(std::shared_ptr<KeyboardEventQueue> producer,
       throw std::logic_error("WH_KEYBOARD_LL is already in use");
     }
 
+    // ダミーのメッセージ取得を行い、スレッドのメッセージキューを生成させる
+    MSG msg{};
+    PeekMessage(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+
     // TODO: Win32でもフック開始前にすべてのキーが離されているかを確認するほうが良い？（コマンド確定時のENTERをリリースさせるため）
 
     // フック開始
@@ -120,10 +124,6 @@ SourceContext::~SourceContext() noexcept {
 }
 
 void SourceContext::run(const std::stop_token& stop_token) {
-  // ダミーのメッセージ取得を行い、スレッドのメッセージキューを生成させる
-  MSG msg{};
-  PeekMessage(&msg, nullptr, 0, 0, PM_NOREMOVE);
-
   const DWORD thread_id = GetCurrentThreadId();
   const std::stop_callback _{
     stop_token, [=] { PostThreadMessage(thread_id, WM_QUIT, EXIT_SUCCESS, 0); }};
@@ -131,6 +131,7 @@ void SourceContext::run(const std::stop_token& stop_token) {
   const std::array handles{
     consumer_->handle(),
   };
+  MSG msg{};
   while (!stop_token.stop_requested()) {
     const auto ret = MsgWaitForMultipleObjectsEx(
         handles.size(), handles.data(), INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
@@ -142,15 +143,11 @@ void SourceContext::run(const std::stop_token& stop_token) {
       }
     } else if (ret == WAIT_OBJECT_0 + handles.size()) {
       // メッセージが届いた場合
-      const BOOL result = GetMessage(&msg, nullptr, 0, 0);
-      if (result < 0) throw std::runtime_error("Failed to GetMessage");
-
-      if (result == 0) {  // WM_QUITを受け取った
-        if (s_exception_ptr_from_hookproc) {
-          std::rethrow_exception(s_exception_ptr_from_hookproc);
-        }
-        break;
+      const BOOL result = PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE);
+      if (s_exception_ptr_from_hookproc) {
+        std::rethrow_exception(std::exchange(s_exception_ptr_from_hookproc, nullptr));
       }
+      if (result != 0 && msg.message == WM_QUIT) break;
     } else {
       throw std::runtime_error("Failed to MsgWaitForMultipleObjects");
     }
